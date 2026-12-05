@@ -173,7 +173,7 @@ describe("ra check on the fixture site", () => {
 
   test("finds every planted problem", () => {
     const desktop = kinds(looks, "broken", "desktop");
-    for (const kind of ["console", "contrast", "covered", "cut-off", "image", "no-name", "outside", "overlap", "request", "spill"]) {
+    for (const kind of ["console", "contrast", "covered", "cut-off", "image", "no-name", "off-center", "outside", "overlap", "request", "spill"]) {
       assert.ok(desktop.includes(kind), `broken at desktop should have ${kind}: ${desktop.join(", ")}`);
     }
     assert.ok(!desktop.includes("page-scroll"), "the 900px box fits a desktop");
@@ -221,6 +221,10 @@ describe("ra check on the fixture site", () => {
       // Lines that collide where their scroller has not shown them yet: past its right edge, and below its fold.
       /^overlap: "Past the right edge, the firs…" and "The second line lies over it\." are drawn on top of each other\./u,
       /^overlap: "Below the fold, the first lin…" and "The second line lies over tha…" are drawn on top of each other\./u,
+      // Icons sitting off the middle of their line, and a one-line alert whose paragraph margin pushes its text up.
+      /^off-center: svg sits \d+px above the middle of "No paired devices yet\." in div\.banner-icon\./u,
+      /^off-center: svg sits \d+px below the middle of "Copied to clipboard" in div\.toast-row\./u,
+      /^off-center: "Changes saved\." sits \d+px above the middle of its box, div\.sunk-alert \(\d+px from the top, \d+px from the bottom\)\./u,
     ];
     for (const pattern of expected) assert.ok(said.some((line) => pattern.test(line)), `${pattern}\n${said.join("\n")}`);
   });

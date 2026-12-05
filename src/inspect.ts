@@ -207,7 +207,8 @@ export async function inspectPage(options: InspectOptions): Promise<Inspection> 
     if (el === body || el === root) return "the page";
     let out = tagOf(el);
     const own = squash(el.getAttribute("aria-label")) || (el instanceof HTMLImageElement ? squash(el.alt) : "");
-    const text = own || (el.childElementCount <= 3 ? squash(el.textContent) : "");
+    const raw = el.childElementCount <= 3 ? squash((el.textContent ?? "").replace(/\p{Private_Use}/gu, "")) : "";
+    const text = own || raw;
     if (text && text.length <= 120) out += ` "${cut(text, 40)}"`;
     const source = sourceOf(el);
     if (source) out += ` in ${source}`;
@@ -1047,6 +1048,280 @@ export async function inspectPage(options: InspectOptions): Promise<Inspection> 
       clashCount++;
       report("overlap", `"${cut(a.text, 30)}" and "${cut(b.text, 30)}" are drawn on top of each other.`, b.el);
     }
+  }
+
+  // ---- vertical centering of icons beside text, and of single-line boxes ----------
+
+  const measureCtx = (painter ??= doc.createElement("canvas").getContext("2d", { willReadFrequently: true }));
+  interface FontBox {
+    ascent: number;
+    descent: number;
+    cap: number;
+  }
+  const fontBoxes = new Map<string, FontBox>();
+  const fontOf = (style: CSSStyleDeclaration): FontBox | null => {
+    if (!measureCtx) return null;
+    const spec = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    let known = fontBoxes.get(spec);
+    if (!known) {
+      measureCtx.font = spec;
+      const m = measureCtx.measureText("Hx");
+      known = { ascent: m.fontBoundingBoxAscent, descent: m.fontBoundingBoxDescent, cap: m.actualBoundingBoxAscent };
+      fontBoxes.set(spec, known);
+    }
+    return known;
+  };
+  const lineMiddles = (el: Element, rect: DOMRect): { box: number; cap: number; capTop: number; base: number } => {
+    const box = (rect.top + rect.bottom) / 2;
+    const f = fontOf(cs(el));
+    const total = f ? f.ascent + f.descent : 0;
+    if (!f || total <= 0 || f.cap <= 0) return { box, cap: box, capTop: rect.top, base: rect.bottom };
+    const scale = rect.height / total;
+    const base = rect.top + f.ascent * scale;
+    const capTop = base - f.cap * scale;
+    return { box, cap: (capTop + base) / 2, capTop, base };
+  };
+  const hasClosedFrame = (style: CSSStyleDeclaration): boolean => {
+    if (alphaOf(style.backgroundColor) > 0.08 || style.backgroundImage !== "none") return true;
+    const bt = style.borderTopStyle !== "none" ? parseFloat(style.borderTopWidth) : 0;
+    const bb = style.borderBottomStyle !== "none" ? parseFloat(style.borderBottomWidth) : 0;
+    return bt > 0 && bb > 0 && alphaOf(style.borderTopColor) > 0.08 && alphaOf(style.borderBottomColor) > 0.08;
+  };
+  const ICON_GLYPH = /^(?:[\p{Private_Use}\p{So}]+|[\u2190-\u21FF\u25A0-\u25FF\u2700-\u27BF]+)$/u;
+  const isGlyphIcon = (el: Element): string | null => {
+    if (el.childElementCount > 0 || NOT_TEXT.has(el.localName)) return null;
+    const text = squash(el.textContent);
+    if (!text || [...text].length > 2 || /[\p{L}\p{N}]/u.test(text) || !ICON_GLYPH.test(text)) return null;
+    if (!/[\p{Private_Use}\p{So}]/u.test(text) && el.getAttribute("aria-hidden") !== "true") return null;
+    return text;
+  };
+  const iconMiddles = (el: Element, rect: DOMRect, glyph: string | null): { box: number; ink: number } => {
+    const boxMid = (rect.top + rect.bottom) / 2;
+    if (!glyph) return { box: boxMid, ink: boxMid };
+    range.selectNodeContents(el);
+    const gRect = Array.from(range.getClientRects()).find((r) => r.width > 0.5 && r.height > 0.5);
+    const gMid = gRect ? (gRect.top + gRect.bottom) / 2 : boxMid;
+    if (!measureCtx || !gRect) return { box: gMid, ink: gMid };
+    const style = cs(el);
+    const size = parseFloat(style.fontSize) || gRect.height;
+    measureCtx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const m = measureCtx.measureText(glyph);
+    const total = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
+    const ink = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+    if (total <= 0 || ink < size * 0.45) return { box: gMid, ink: gMid };
+    const scale = gRect.height / total;
+    const base = gRect.top + m.fontBoundingBoxAscent * scale;
+    const inkMid = (base - m.actualBoundingBoxAscent * scale + base + m.actualBoundingBoxDescent * scale) / 2;
+    return { box: gMid, ink: inkMid };
+  };
+
+  const runsByRow = new Map<Element, Run[]>();
+  for (const run of runs) {
+    if (!subject(run.el) || inPicture(run.el) || !/[\p{L}\p{N}]/u.test(run.text)) continue;
+    for (let node: Element | null = run.el, hops = 0; node && node !== body && node !== root && hops < 6; node = parentOf(node), hops++) {
+      let bucket = runsByRow.get(node);
+      if (!bucket) {
+        bucket = [];
+        runsByRow.set(node, bucket);
+      }
+      bucket.push(run);
+    }
+  }
+
+  const offCenterRows = new Set<Element>();
+  const offCenterGroups = new Map<Element, Array<{ row: Element; text: string }>>();
+  for (const el of all) {
+    if (!visible(el) || !subject(el) || inPicture(el) || forReadersOnly(el)) continue;
+    const isSvg = el.localName === "svg" && !parentOf(el)?.closest("svg");
+    const isImg = el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0;
+    const glyph = !isSvg && !isImg ? isGlyphIcon(el) : null;
+    if (!isSvg && !isImg && !glyph) continue;
+    const ownStyle = cs(el);
+    if (ownStyle.position === "absolute" || ownStyle.position === "fixed" || ownStyle.float !== "none") continue;
+    if (el.closest("sup, sub, math, pre, code")) continue;
+    const ir = el.getBoundingClientRect();
+    if (ir.width < 6 || ir.width > 44 || ir.height < 6 || ir.height > 44) continue;
+    const ic = clipOn(el);
+    if (ir.left < ic.l - 1 || ir.right > ic.r + 1 || ir.top < ic.t - 1 || ir.bottom > ic.b + 1) continue;
+
+    let item: Element = el;
+    for (;;) {
+      const up = parentOf(item);
+      if (!up || up === body || up === root || up.matches(CONTROLS)) break;
+      const upStyle = cs(up);
+      if (upStyle.position === "absolute" || upStyle.position === "fixed" || upStyle.float !== "none" || hasSurface(upStyle)) break;
+      if (squash(up.textContent) !== squash(el.textContent)) break;
+      if (Array.from(up.children).filter(visible).length !== 1) break;
+      item = up;
+    }
+    const row = parentOf(item);
+    if (!row || row === body || row === root || row.matches("tr, table, tbody, thead")) continue;
+    const rowStyle = cs(row);
+    const flexOrGrid = /(?:^|-)flex$|(?:^|-)grid$/.test(rowStyle.display);
+    if (!flexOrGrid) {
+      const va = cs(item).verticalAlign;
+      if (/^(?:top|text-top|bottom|text-bottom|super|sub)$/.test(va) || /^(?:top|text-top|bottom|text-bottom|super|sub)$/.test(ownStyle.verticalAlign)) continue;
+    }
+
+    const candidates = runsByRow.get(row);
+    if (!candidates) continue;
+    let bestRun: Run | null = null;
+    let bestRect: DOMRect | null = null;
+    let bestScore = Infinity;
+    for (const run of candidates) {
+      if (within(item, run.el)) continue;
+      let escaped = false;
+      for (let node: Element | null = run.el; node && node !== row; node = parentOf(node)) {
+        const s = cs(node);
+        if (s.position === "absolute" || s.position === "fixed" || s.float !== "none" || hasClosedFrame(s)) {
+          escaped = true;
+          break;
+        }
+      }
+      if (escaped) continue;
+      for (const rect of run.rects) {
+        if (Math.min(rect.bottom, ir.bottom) - Math.max(rect.top, ir.top) <= -6) continue;
+        if (rect.left < ir.right - 2 && rect.right > ir.left + 2) continue;
+        const hGap = rect.left >= ir.right - 2 ? rect.left - ir.right : ir.left - rect.right;
+        if (hGap > 28) continue;
+        const score = Math.max(0, hGap) + Math.abs((rect.top + rect.bottom) / 2 - (ir.top + ir.bottom) / 2) * 0.25;
+        if (score < bestScore) {
+          bestScore = score;
+          bestRun = run;
+          bestRect = rect;
+        }
+      }
+    }
+    if (!bestRun || !bestRect) continue;
+
+    const fontSize = parseFloat(cs(bestRun.el).fontSize) || 14;
+    const limitPx = Math.max(2.75, fontSize * 0.2);
+    const icon = iconMiddles(el, ir, glyph);
+    const mids = lineMiddles(bestRun.el, bestRect);
+
+    if (flexOrGrid) {
+      let peer: Element = bestRun.el;
+      while (parentOf(peer) && parentOf(peer) !== row) peer = parentOf(peer)!;
+      let minTop = bestRect.top;
+      let maxBottom = bestRect.bottom;
+      let firstRect = bestRect;
+      let firstEl = bestRun.el;
+      for (const run of candidates) {
+        if (!within(peer, run.el)) continue;
+        for (const r of run.rects) {
+          if (r.top < minTop) {
+            minTop = r.top;
+            firstRect = r;
+            firstEl = run.el;
+          }
+          maxBottom = Math.max(maxBottom, r.bottom);
+        }
+      }
+      if (maxBottom - minTop > bestRect.height * 1.45) {
+        const firstMids = lineMiddles(firstEl, firstRect);
+        const alignedFirst = Math.abs(icon.box - firstMids.box) < limitPx || Math.abs(icon.ink - firstMids.cap) < limitPx;
+        const stackMid = (minTop + maxBottom) / 2;
+        const alignedStack = Math.abs(icon.box - stackMid) < limitPx || Math.abs(icon.ink - stackMid) < limitPx;
+        const topAligned = ir.height >= 20 && (Math.abs(ir.top - firstMids.capTop) <= 3 || Math.abs(ir.top - firstRect.top) <= 3);
+        if (alignedFirst || alignedStack || topAligned) continue;
+      }
+    }
+
+    const dBox = icon.box - mids.box;
+    const dInk = icon.ink - mids.cap;
+    if (Math.sign(dBox) !== Math.sign(dInk) || Math.abs(dBox) < limitPx || Math.abs(dInk) < limitPx) continue;
+
+    const delta = Math.abs(dBox) >= Math.abs(dInk) ? dBox : dInk;
+    const sentence = `${tagOf(el)} sits ${px(Math.abs(delta))} ${delta < 0 ? "above" : "below"} the middle of "${cut(bestRun.text, 40)}" in ${tagOf(row)}.`;
+    offCenterRows.add(row);
+    const listGroup = row.closest('ul, ol, [role="menu"], [role="listbox"], tbody');
+    if (listGroup) {
+      offCenterGroups.set(listGroup, [...(offCenterGroups.get(listGroup) ?? []), { row, text: sentence }]);
+    } else {
+      report("off-center", sentence, row);
+    }
+  }
+  for (const [group, items] of offCenterGroups) {
+    const first = items[0]!;
+    report(
+      "off-center",
+      items.length === 1
+        ? first.text
+        : `${items.length} items in ${tagOf(group)} have off-center icons, starting with: ${first.text}`,
+      first.row,
+    );
+  }
+
+  const SKIP_SINGLE_BOX =
+    "header, nav, main, aside, footer, section, article, form, dialog, fieldset, legend, table, thead, tbody, tr, td, th, ul, ol, li, dl, dt, dd, pre, code, kbd, samp, sub, sup, label, textarea, select, h1, h2, h3, h4, h5, h6";
+  for (const box of all) {
+    if (box === body || box === root || !visible(box) || !subject(box) || inPicture(box) || forReadersOnly(box)) continue;
+    if (box.matches(SKIP_SINGLE_BOX) || offCenterRows.has(box)) continue;
+    const style = cs(box);
+    if (style.display === "inline" || !hasClosedFrame(style)) continue;
+    const rect = box.getBoundingClientRect();
+    if (rect.height < 26 || rect.height > 60 || rect.width < 36) continue;
+    if (box.scrollHeight > box.clientHeight + 2 && box.clientHeight > 0) continue;
+    const bc = clipOn(box);
+    if (rect.top < bc.t - 1 || rect.bottom > bc.b + 1) continue;
+    const boxRuns = runsByRow.get(box);
+    if (!boxRuns || boxRuns.length === 0) continue;
+    let flaggedInside = false;
+    for (const flagged of offCenterRows) {
+      if (within(box, flagged) || within(flagged, box)) {
+        flaggedInside = true;
+        break;
+      }
+    }
+    if (flaggedInside) continue;
+    if (Array.from(box.querySelectorAll("input, textarea, select, table, canvas, video, pre")).some(visible)) continue;
+    const inner = Array.from(box.querySelectorAll("*")).filter(visible);
+    if (inner.some((child) => /^(?:absolute|fixed)$/.test(cs(child).position) || child.getBoundingClientRect().height > 36)) continue;
+
+    let minLineTop = Infinity;
+    let maxLineBottom = -Infinity;
+    let maxLineHeight = 0;
+    let minCapTop = Infinity;
+    let maxBase = -Infinity;
+    let firstRun: Run | null = null;
+    for (const run of boxRuns) {
+      for (const r of run.rects) {
+        minLineTop = Math.min(minLineTop, r.top);
+        maxLineBottom = Math.max(maxLineBottom, r.bottom);
+        maxLineHeight = Math.max(maxLineHeight, r.height);
+        const m = lineMiddles(run.el, r);
+        minCapTop = Math.min(minCapTop, m.capTop);
+        maxBase = Math.max(maxBase, m.base);
+        firstRun ??= run;
+      }
+    }
+    if (!firstRun || maxLineHeight <= 0 || maxLineBottom - minLineTop > maxLineHeight * 1.3) continue;
+    // Every visible child must sit on that same horizontal band, not stacked above or below it.
+    if (inner.some((child) => {
+      const cr = child.getBoundingClientRect();
+      return cr.bottom <= minLineTop + 1 || cr.top >= maxLineBottom - 1;
+    })) continue;
+
+    const bt = style.borderTopStyle !== "none" ? parseFloat(style.borderTopWidth) || 0 : 0;
+    const bb = style.borderBottomStyle !== "none" ? parseFloat(style.borderBottomWidth) || 0 : 0;
+    const innerTop = rect.top + bt;
+    const innerBottom = rect.bottom - bb;
+    const boxMid = (innerTop + innerBottom) / 2;
+    const lineMid = (minLineTop + maxLineBottom) / 2;
+    const capMid = (minCapTop + maxBase) / 2;
+    const dLine = lineMid - boxMid;
+    const dCap = capMid - boxMid;
+    if (Math.sign(dLine) !== Math.sign(dCap) || Math.abs(dLine) < 4.5 || Math.abs(dCap) < 4.5) continue;
+    const topSpace = Math.max(0, minCapTop - innerTop);
+    const bottomSpace = Math.max(0, innerBottom - maxBase);
+    if (Math.abs(topSpace - bottomSpace) < (topSpace + bottomSpace) * 0.35) continue;
+    const fullText = squash(box.textContent);
+    const boxName = fullText === firstRun.text ? `its box, ${tagOf(box)}` : describe(box);
+    report(
+      "off-center",
+      `"${cut(firstRun.text, 40)}" sits ${px(Math.abs(dCap))} ${dCap < 0 ? "above" : "below"} the middle of ${boxName} (${px(topSpace)} from the top, ${px(bottomSpace)} from the bottom).`,
+      box,
+    );
   }
 
   // ---- the page scrolling sideways -------------------------------------------
