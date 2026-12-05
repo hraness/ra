@@ -112,7 +112,9 @@ describe("site", () => {
     assert.equal(pkg.description, definition);
   });
 
-  test("the sitemap lists the canonical HTML pages, with their own search metadata", () => {
+  test("the sitemap, robots.txt and JSON-LD structured data cover every canonical HTML page", () => {
+    const robots = read(join(out, "robots.txt"));
+    assert.match(robots, new RegExp(`^User-agent: \\*\\nAllow: /\\n\\nSitemap: ${site.href}sitemap\\.xml\\n$`));
     const sitemap = read(join(out, "sitemap.xml"));
     const listed = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => decode(match[1]!));
     const publicPages: string[] = [];
@@ -121,14 +123,26 @@ describe("site", () => {
       if (name(file) === "404.html") {
         assert.match(html, /<meta name="robots" content="noindex">/);
         assert.doesNotMatch(html, /rel="canonical"/);
+        assert.doesNotMatch(html, /application\/ld\+json/);
         continue;
       }
       const url = new URL(name(file).replace(/index\.html$/, ""), site).href;
       const canonical = /<link rel="canonical" href="([^"]+)"/.exec(html)?.[1];
       const title = /<title>([^<]+)<\/title>/.exec(html)?.[1];
       const description = /<meta name="description" content="([^"]+)"/.exec(html)?.[1];
+      const ldRaw = /<script type="application\/ld\+json">([^<]+)<\/script>/.exec(html)?.[1];
       assert.equal(canonical, url);
       assert.ok(title && description && !titles.has(title), `${name(file)} needs a distinct title and a description`);
+      assert.ok(ldRaw, `${name(file)} needs JSON-LD structured data`);
+      const ld = JSON.parse(ldRaw) as Record<string, unknown>;
+      assert.equal(ld["@context"], "https://schema.org");
+      if (name(file) === "index.html") {
+        assert.equal(ld["@type"], "SoftwareApplication");
+        assert.equal(ld.applicationSubCategory, "Visual Linter");
+        assert.match(html, /<link rel="alternate" type="text\/markdown" href="llms\.txt">/);
+      } else {
+        assert.ok(Array.isArray(ld["@graph"]) && ld["@graph"].length >= 2, `${name(file)} needs @graph structured data`);
+      }
       titles.add(title);
       publicPages.push(url);
     }

@@ -13,26 +13,26 @@ export const groups: { label: string; pages: Page[] }[] = [
   {
     label: "Overview",
     pages: [
-      { slug: "", readme: "start", opens: "definition", searchTitle: "Get started with visual QA" },
-      { slug: "what-it-finds", readme: "what-it-finds", searchTitle: "Responsive layout and contrast checks" },
-      { slug: "how-it-works", readme: "how-it-works", opens: "picture" },
-      { slug: "when-to-use-it", readme: "when-to-use-it" },
+      { slug: "", readme: "start", opens: "definition", searchTitle: "Visual linter quickstart" },
+      { slug: "what-it-finds", readme: "what-it-finds", searchTitle: "CSS layout, alignment and WCAG contrast lint rules" },
+      { slug: "how-it-works", readme: "how-it-works", opens: "picture", searchTitle: "How rendered DOM linting and closed-world mocking work" },
+      { slug: "when-to-use-it", readme: "when-to-use-it", searchTitle: "When to use a visual linter vs unit or E2E tests" },
     ],
   },
   {
     label: "Guides",
     pages: [
-      { slug: "setting-up", readme: "setting-up" },
-      { slug: "for-coding-agents", readme: "for-coding-agents", searchTitle: "Set up visual QA for coding agents" },
-      { slug: "user-journeys", readme: "replay-web-and-native-user-journeys" },
-      { slug: "in-ci", readme: "in-ci", searchTitle: "UI testing in CI" },
+      { slug: "setting-up", readme: "setting-up", searchTitle: "Configure states, responsive views and network mocks" },
+      { slug: "for-coding-agents", readme: "for-coding-agents", searchTitle: "Visual linter skill for Claude Code and coding agents" },
+      { slug: "user-journeys", readme: "replay-web-and-native-user-journeys", searchTitle: "Replay web and native user journeys" },
+      { slug: "in-ci", readme: "in-ci", searchTitle: "Visual linting in CI without baseline screenshots" },
       { slug: "recipes", file: "docs/recipes.md" },
     ],
   },
   {
     label: "Reference",
     pages: [
-      { slug: "reference", readme: "reference" },
+      { slug: "reference", readme: "reference", searchTitle: "CLI commands and ra.config.ts reference" },
       { slug: "findings", file: "docs/findings.md" },
       { slug: "skill", file: "skills/ra/SKILL.md" },
     ],
@@ -40,9 +40,9 @@ export const groups: { label: string; pages: Page[] }[] = [
   {
     label: "Background",
     pages: [
-      { slug: "how-it-compares", readme: "how-it-compares", searchTitle: "Compare visual QA and screenshot testing tools" },
-      { slug: "design-decisions", readme: "design-decisions" },
-      { slug: "verification", readme: "verification" },
+      { slug: "how-it-compares", readme: "how-it-compares", searchTitle: "Visual linter vs screenshot testing, vision models and axe-core" },
+      { slug: "design-decisions", readme: "design-decisions", searchTitle: "Design decisions behind deterministic visual linting" },
+      { slug: "verification", readme: "verification", searchTitle: "Release verification and false-positive test suite" },
       { slug: "from-direct", file: "docs/from-direct.md" },
     ],
   },
@@ -64,7 +64,7 @@ export const landing: { readme: string; show: "whole" | "intro" | "leads" | "ope
   { readme: "replay-web-and-native-user-journeys", show: "intro" },
   { readme: "for-coding-agents", show: "opening" },
   { readme: "how-it-works", show: "intro" },
-  { readme: "how-it-compares", show: "opening" },
+  { readme: "how-it-compares", show: "intro" },
   { readme: "when-to-use-it", show: "leads" },
   { readme: "start", show: "whole" },
 ];

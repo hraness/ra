@@ -1,11 +1,11 @@
 ---
 name: ra
-description: Run visual QA on rendered web UI and replay web or native user journeys. Use for layout, contrast, clipping, responsive views, dark mode, reproducible visual bugs, and checking a user flow before handing off a UI change.
+description: Lint rendered web UI in Chromium and replay web or native user journeys. Use as a visual linter for CSS layout, overflow, clipping, vertical alignment, WCAG contrast, responsive views, dark mode, reproducible visual bugs, and checking a user flow before handing off a UI change.
 ---
 
 # ra
 
-ra checks rendered web UI in Chromium and reports layout, contrast and interaction findings in words. A fixture can set the network replies, storage, cookies and clock. Browser checks save screenshots, and journey replays use the project’s test runner and keep its checkpoints for review.
+ra is a visual linter that checks rendered web UI in Chromium and reports layout, alignment, contrast and interaction findings in words. A fixture can set the network replies, server upstreams, storage, cookies and clock. Browser checks save screenshots, and journey replays use the project’s test runner and keep its checkpoints for review.
 
 ## When to reach for it
 

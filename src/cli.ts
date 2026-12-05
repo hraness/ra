@@ -19,7 +19,7 @@ import { checkText, diffText, looksText, receiptLine, statesText } from "./repor
 import { closeSessions, openSession, workDirectory, type Job, type Session } from "./run.ts";
 import { closedWorldSwitches, closedWorldTrial, ruleProblem } from "./world.ts";
 
-const HELP = `ra — look at an app's interface the way a person would, and say what is wrong with it.
+const HELP = `ra — visual linter for rendered web UI, with repeatable state fixtures and journey replay.
 
   ra look <state | /path | address>   What is there, what is wrong, where the pictures are.
       --at phone,desktop.dark         Views to look through. Default: the state's first view. "all" for every one.
