@@ -161,6 +161,9 @@ describe("site", () => {
       assert.ok(listed.includes(address), `llms.txt should list ${address}`);
       assert.ok(existsSync(served(file, copy)!.file), `${address} should be built`);
     }
+    const social = readFileSync(join(out, "media", "social-preview.png"));
+    assert.equal(social.readUInt32BE(16), 1280);
+    assert.equal(social.readUInt32BE(20), 640);
     for (const file of ["llms-full.txt", "404.html"]) assert.ok(existsSync(join(out, file)), `${file} should be built`);
   });
 

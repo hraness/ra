@@ -427,6 +427,14 @@ const draw = (html: string, from: string, context: Context) => relink(unbroken(w
 
 // ---- The landing page's own shapes
 
+/** The opening paragraph, plus a code block immediately following it when it introduces one. */
+function opening(html: string): string {
+  const list = blocks(html);
+  const kept = list.slice(0, 1);
+  if (list[1]?.startsWith("<pre>")) kept.push(list[1]);
+  return kept.join("\n");
+}
+
 /** The opening paragraphs, then each `###` heading with its first paragraph and the list or table it introduces. */
 function intro(html: string): string {
   const list = blocks(html);
@@ -599,7 +607,7 @@ function write(path: string, content: string | Buffer): void {
 
 const rows = landing.map(({ readme: id, show }) => {
   const section = sections.get(id)!;
-  const content = show === "opening" ? blocks(section.html)[0]!
+  const content = show === "opening" ? opening(section.html)
     : show === "intro" ? intro(section.html)
     : show === "leads" ? leads(section.html)
     : section.html;
@@ -640,14 +648,16 @@ write(
 <section class="hero">
 <h1>${tagline}</h1>
 ${definition.replace(/^<p>/, '<p class="lead">')}
-<p class="actions"><a class="key" href="docs/">Get started</a><a class="key-label" href="docs/user-journeys/#can-ra-test-a-native-app">Native app guide</a></p>
-<p class="meta"><a href="${github}/releases/tag/${version}">Version ${pkg.version}</a> · MIT licence · Node ${node} or later</p>
+<p class="actions"><a class="key" href="docs/">Get started</a><a class="key-label" href="docs/for-coding-agents/">Agent skill</a><a class="key-label" href="docs/user-journeys/">User journeys</a></p>
+<p class="meta"><a href="${github}/releases/tag/${version}">Version ${pkg.version}</a> · MIT licence · Node ${node} or later · <a href="llms.txt">llms.txt</a></p>
 ${diagram}
 </section>
 ${rows
   .map(({ section, show, content }) => {
     const page = pages.find((candidate) => candidate.anchor === section.id);
-    const more = show !== "whole" && page ? `\n<p class="more"><a href="${pageLink(page, "", home)}">${escape(section.title)} in full</a></p>` : "";
+    const more = show !== "whole" && content.trim() !== section.html.trim() && page
+      ? `\n<p class="more"><a href="${pageLink(page, "", home)}">${escape(section.title)} in full</a></p>`
+      : "";
     return `<section class="row" aria-labelledby="${section.id}">
 <h2 id="${section.id}">${escape(section.title)}</h2>
 <div class="body prose">
@@ -745,7 +755,7 @@ for (const [n, page] of pages.entries()) {
 <div class="page-actions">
 <button class="key-label" type="button" data-copy-page="${markdown}" hidden>Copy page</button>
 <a class="key-label" href="${markdown}">View Markdown</a>
-<details class="agents"><summary class="key-label">For agents</summary><p>This page is also <a href="${markdown}">Markdown</a>. <a href="${root}llms.txt">llms.txt</a> lists every page, and <a href="${root}llms-full.txt">llms-full.txt</a> holds them all in one file. <a href="${root}docs/skill/">The skill</a> teaches a coding agent to run ra by itself.</p></details>
+<details class="agents"><summary class="key-label">For agents</summary><p>This page is also <a href="${markdown}">Markdown</a>. <a href="${root}llms.txt">llms.txt</a> lists every page, and <a href="${root}llms-full.txt">llms-full.txt</a> holds them all in one file. <a href="${root}docs/skill/">The skill</a> teaches a coding agent to run ra as a visual linter.</p></details>
 </div>
 <div class="prose">
 ${draw(page.body, page.source, context)}

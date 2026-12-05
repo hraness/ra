@@ -127,7 +127,7 @@ Run them together where each is strongest. Use Playwright CLI or Playwright MCP 
 
 ## Replay web and native user journeys
 
-Put `ra.journeys.json` in your project to give an agent a design map of key user flows and a command to replay each one. Each journey lists the user's goal, where to start, what to do, what should happen, and where to find the implementation and tests.
+Put `ra.journeys.json` in your project to give an agent a design map of key user flows and one command (`ra walk <journey>`) to replay each one. Each journey lists the user's goal, starting fixture, ordered actions, expected results, checkpoint screenshots, and source files—running `ra check` for web flows or your platform's own UI tests (such as Swift tests on macOS) for native apps.
 
 ### Can ra test a native app?
 
