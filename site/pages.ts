@@ -60,13 +60,13 @@ export const skipped = ["documentation", "licence"];
  * `opening` shows the first paragraph. `leads` shows the opening paragraph and the bold leads from its lists.
  */
 export const landing: { readme: string; show: "whole" | "intro" | "leads" | "opening" }[] = [
-  { readme: "what-it-finds", show: "whole" },
-  { readme: "replay-web-and-native-user-journeys", show: "intro" },
-  { readme: "for-coding-agents", show: "opening" },
-  { readme: "how-it-works", show: "intro" },
-  { readme: "how-it-compares", show: "intro" },
-  { readme: "when-to-use-it", show: "leads" },
   { readme: "start", show: "whole" },
+  { readme: "what-it-finds", show: "whole" },
+  { readme: "how-it-works", show: "intro" },
+  { readme: "how-it-compares", show: "whole" },
+  { readme: "for-coding-agents", show: "opening" },
+  { readme: "replay-web-and-native-user-journeys", show: "opening" },
+  { readme: "when-to-use-it", show: "leads" },
 ];
 
 /** The README section that holds the documentation list. */
