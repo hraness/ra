@@ -45,6 +45,15 @@ Two pieces of text are painted on top of each other in the same layer.
 - Only what a line's boxes show of it counts: the rest of a line that an ellipsis or a box that hides its overflow cuts short lies over nothing. A line scrolled out of a scroller's sight still counts against text in the same scroller, which scrolls with it and meets it there, but not against text outside that scroller.
 - At most five pairs are reported per look.
 
+### `off-center`
+
+An icon or symbol sits higher or lower than the middle of the line of text beside it, or a single-line framed box holds its text closer to the top or bottom edge than the middle.
+
+- Both the font's layout box and the capitals above the baseline count as the middle of a line, so flex centering and optical alignment both pass. For an icon font, the painted glyph itself is measured when it fills its cell.
+- Left alone: two pieces of ordinary text at different sizes, which share a baseline; superscripts, subscripts, code and math; icons placed at the top or bottom on purpose (`vertical-align` of `top`, `bottom`, `super` or `sub`); and positioned overlays.
+- Left alone: in a flex or grid row whose text wraps onto two or more lines, an icon aligned with the first line, with the top of a tall callout, or with the middle of the whole block.
+- Single-line box centering applies only to compact closed boxes (with a background or both top and bottom borders) that hold one horizontal line of text, not to underlined headings, tables, lists or multi-line cards.
+
 ### `covered`
 
 Something sits over the centre of a control, so a click or tap there would land on that instead. ra hit-tests each control in view while it scrolls through the page.

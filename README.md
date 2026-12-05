@@ -18,7 +18,7 @@ For web pages, ra uses Chromium to measure layout and contrast. For native apps,
 Run a visual check on a page of your running web app with one command after installing ra from GitHub. You’ll need Node 22.18 or later on macOS or Linux and a Playwright Chromium install.
 
 ```sh
-npm install -D https://github.com/hraness/ra/releases/download/v0.4.1/hraness-ra-0.4.1.tgz playwright-core
+npm install -D https://github.com/hraness/ra/releases/download/v0.5.0/hraness-ra-0.5.0.tgz playwright-core
 npx playwright-core install chromium
 npx ra look http://127.0.0.1:3000/ --at phone
 ```
@@ -43,6 +43,7 @@ That is `ra look broken --at phone` on [a fixture page](test/fixtures/site/broke
   - [`cut-off`](docs/findings.md#cut-off): text or a control is clipped by a box that hides overflow.
   - [`spill`](docs/findings.md#spill): text runs out of its box.
   - [`overlap`](docs/findings.md#overlap): two pieces of text are painted over each other.
+  - [`off-center`](docs/findings.md#off-center): an icon sits high or low beside its text, or a single-line box holds its text off the vertical middle.
   - [`covered`](docs/findings.md#covered): something sits on top of a control, so a click would land on that instead.
 - **Reading and reaching:**
   - [`contrast`](docs/findings.md#contrast): text has too little contrast with what is painted behind it.
@@ -89,7 +90,7 @@ The look reads the page five ways, and no model takes part in any of them:
 
 | Reading | How ra takes it | What it finds |
 | --- | --- | --- |
-| Boxes | The layout engine's own rectangles for each element and each line of text, set against the screen, the boxes that clip them, each other, and each image's own size. | `page-scroll`, `cut-off`, `spill`, `overlap`, `small-target`, `image`, `blank` |
+| Boxes | The layout engine's own rectangles for each element and each line of text, set against the screen, the boxes that clip them, each other, and each image's own size. | `page-scroll`, `cut-off`, `spill`, `overlap`, `off-center`, `small-target`, `image`, `blank` |
 | What is on top | The element the browser reports on top at the centre of each control, tested as ra scrolls down the page in half-screen steps, up to 40 screens. | `covered` |
 | Two pictures | The page as it is, and the page with every glyph made transparent, which shows the true background under each line of text, whatever painted it: a gradient, a photo, an overlay, or a blend. | `contrast` |
 | Roles, names, and the document | Each control's role and accessible name, which ra also prints as the outline, and the page's title, viewport, and response status. | `no-name`, `document`, `error-overlay` |
@@ -242,7 +243,7 @@ pictures: .ra/look/home.desktop.png (first screen), .ra/look/home.desktop.full.p
 ra needs Node 22.18 or later and a Playwright in your project: `playwright-core`, `playwright`, or `@playwright/test`. With Bun, install it like this:
 
 ```sh
-bun add -d https://github.com/hraness/ra/releases/download/v0.4.1/hraness-ra-0.4.1.tgz playwright-core
+bun add -d https://github.com/hraness/ra/releases/download/v0.5.0/hraness-ra-0.5.0.tgz playwright-core
 bunx --no-install playwright-core install chromium
 ```
 
@@ -476,7 +477,7 @@ ra runs on macOS and Linux with playwright-core 1.58 or later. Its browser tests
 Each release on GitHub is immutable, with the packed tarball as its one asset, and GitHub records the asset's SHA-256. To check that a tarball came from a release:
 
 ```sh
-gh release verify-asset v0.4.1 hraness-ra-0.4.1.tgz -R hraness/ra
+gh release verify-asset v0.5.0 hraness-ra-0.5.0.tgz -R hraness/ra
 ```
 
 ra's browser tests run the CLI against [a fixture site](test/fixtures/site). Each of the 19 kinds of finding has a planted case there or in a test's own pages, 12 of them in `broken.html`, and `tricky.html` must stay clean. In a clone, run `bun install` and then `bun run check`, which runs the type check, the unit tests, and the build. The browser tests, `bun run test:browser`, need the Chromium that the pinned playwright-core installs: `node node_modules/playwright-core/cli.js install chromium`.
