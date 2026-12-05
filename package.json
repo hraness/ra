@@ -1,7 +1,7 @@
 {
   "name": "@hraness/ra",
   "version": "0.5.0",
-  "description": "For web pages, ra uses Chromium to measure layout and contrast. For native apps, ra walk runs your project’s UI tests and keeps their screenshots and logs.",
+  "description": "ra is an open-source visual linter for web UI: it measures rendered layout and painted contrast in Chromium without baseline screenshots. For native apps, ra walk runs your project’s UI tests and keeps their screenshots and logs.",
   "license": "MIT",
   "type": "module",
   "repository": {
@@ -10,7 +10,7 @@
   },
   "homepage": "https://hraness.github.io/ra/",
   "bugs": "https://github.com/hraness/ra/issues",
-  "keywords": ["visual-qa", "ui-testing", "visual-testing", "design-qa", "coding-agents", "playwright", "chromium", "responsive-testing", "layout-testing", "accessibility-testing", "color-contrast", "network-mocking", "user-journeys", "agent-skills", "cli"],
+  "keywords": ["visual-linter", "visual-lint", "ui-linter", "css-linter", "layout-linter", "visual-qa", "visual-testing", "ui-testing", "responsive-testing", "layout-testing", "accessibility-testing", "wcag-contrast", "color-contrast", "coding-agents", "claude-code", "cursor", "agent-skills", "playwright", "chromium", "network-mocking", "user-journeys", "cli"],
   "bin": {
     "ra": "./dist/cli.js"
   },

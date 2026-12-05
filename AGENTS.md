@@ -1,6 +1,6 @@
 # ra
 
-ra measures the rendered web UI in Chromium with controlled fixtures and replays web and native journeys through project test runners. The README introduces it and `docs/` has the reference.
+ra is a visual linter that measures rendered web UI in Chromium with controlled fixtures and replays web and native journeys through project test runners. The README introduces it and `docs/` has the reference.
 
 ## Setup and checks
 

@@ -1,21 +1,21 @@
 # ra
 
-**Visual QA for coding agents**
+**Visual linter for coding agents**
 
 [![Release](https://img.shields.io/github/v/release/hraness/ra?label=release)](https://github.com/hraness/ra/releases/latest)
 [![CI](https://github.com/hraness/ra/actions/workflows/ci.yml/badge.svg)](https://github.com/hraness/ra/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-For web pages, ra uses Chromium to measure layout and contrast. For native apps, `ra walk` runs your project’s UI tests and keeps their screenshots and logs.
+ra is an open-source visual linter for web UI: it measures rendered layout and painted contrast in Chromium without baseline screenshots. For native apps, `ra walk` runs your project’s UI tests and keeps their screenshots and logs.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/media/ra-flow-dark.png">
-  <img src=".github/media/ra-flow.png" width="830" alt="How ra checks a web page. Your web app runs in Chromium at each screen size you list. Its requests go to the world, the mocking half, where the replies you write answer and anything else is stopped. What the app drew goes to the look, the perception half, which measures the page with no AI model. Your agent reads one sentence per problem, such as: “Subscribe to updates” is cut off on the right by its own box (84px hidden).">
+  <img src=".github/media/ra-flow.png" width="830" alt="How ra lints a web page. Your web app runs in Chromium at each screen size you list. Its requests go to the world, the mocking half, where the replies you write answer and anything else is stopped. What the app drew goes to the look, the visual linter, which measures layout and contrast with no AI model. Your agent reads one sentence per problem, such as: “Subscribe to updates” is cut off on the right by its own box (84px hidden).">
 </picture>
 
 ## Start
 
-Run a visual check on a page of your running web app with one command after installing ra from GitHub. You’ll need Node 22.18 or later on macOS or Linux and a Playwright Chromium install.
+Lint a live page of your running web app in Chromium with one command and zero configuration. You’ll need Node 22.18 or later on macOS or Linux and a Playwright Chromium install.
 
 ```sh
 npm install -D https://github.com/hraness/ra/releases/download/v0.5.0/hraness-ra-0.5.0.tgz playwright-core
@@ -29,7 +29,7 @@ That first look needs no config. It prints the findings, an outline of the page,
 
 ## What it finds
 
-ra detects responsive layout bugs such as clipped text, overlap and sideways scrolling, along with low contrast, covered buttons and missing accessible names. Each finding names the element and gives the measurement when it can.
+ra catches rendered CSS layout bugs—clipped text, overflow, overlap, misaligned icons, covered buttons and sideways scrolling—plus low WCAG contrast and missing accessible names. Each finding names the DOM element and gives the exact pixel or contrast measurement when it can.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/media/ra-look-dark.png">
@@ -66,7 +66,7 @@ A false alarm sends an agent to change a page that was right, so ra counts one a
 
 ## How it works
 
-ra opens the real web app in Chromium and measures what the browser renders. You can give each test state its own fixtures for network replies, storage, cookies and time. The browser reports requests that the fixture rules leave unanswered.
+ra renders your real web app in headless Chromium inside a closed network fixture and measures DOM geometry, hit targets and painted pixels directly. You can give each test state its own fixtures for network replies, server upstreams, storage, cookies and time, and the browser reports requests that the fixture rules leave unanswered.
 
 ### The world: the mocking half
 
@@ -84,9 +84,9 @@ Beneath those rules the browser itself is closed, so what routing never sees, su
 
 A **state** is a URL into a world: a path, plus the replies, storage, cookies, and clock that go with it, and optional steps. You name each state once, such as an empty inbox, a failed payment, or a name 80 characters long, and ra looks at it through every **view** you list, such as desktop, a phone, and dark mode. Stand-in servers (`upstreams`) answer what your app's *server* calls.
 
-### The look: the perception half
+### The look: the visual linter
 
-The look reads the page five ways, and no model takes part in any of them:
+The look reads the rendered page five ways, and no AI model takes part in any of them:
 
 | Reading | How ra takes it | What it finds |
 | --- | --- | --- |
@@ -102,23 +102,28 @@ What comes out is text first, with two pictures for when the words leave a doubt
 
 ## How it compares
 
-ra combines measured visual findings, repeatable browser states and user journey replays in one CLI. Each browser state can name its own network replies, storage, cookies and clock, so the agent can open a specific error or empty state on demand.
+Unlike screenshot diff tools or vision models, ra is a deterministic visual linter that checks rendered layout geometry and painted contrast on the first run. Each browser state can also define its own network replies, server upstreams, storage, cookies and clock, so a coding agent can open empty, error or overflow states on demand and replay full user journeys.
 
-| Tool | What it helps you check |
+| Tool | What it checks |
 | --- | --- |
-| **ra** | Measure overflow, clipping, covered controls and painted contrast. Reproduce named states and replay key tasks with screenshot checkpoints. |
-| [Playwright CLI](https://github.com/microsoft/playwright-cli) and [Playwright MCP](https://github.com/microsoft/playwright-mcp) | Drive the browser interactively, inspect elements and take screenshots. |
-| [Playwright screenshot comparisons](https://playwright.dev/docs/test-snapshots) and [Chromatic](https://www.chromatic.com/docs/visual-tests/) | Flag visual changes between a new screenshot and an approved baseline. |
-| [axe-core](https://github.com/dequelabs/axe-core) | Run a broad set of automated accessibility rules. |
-| [renderlint](https://github.com/ngocanhnckh/renderlint) | Measure rendered layout and contrast, sweep widths, and stress the layout with longer content. |
+| **ra** | Lints rendered overflow, clipping, vertical alignment, covered controls and painted WCAG contrast with no baselines. Reproduces named states in a closed network fixture and replays web or native journeys. |
+| **Vision LLMs on screenshots** | Judge visual hierarchy, aesthetics and copy tone, while missing exact contrast ratios, subtle alignment drift and off-screen collisions. |
+| [Playwright CLI](https://github.com/microsoft/playwright-cli) and [Playwright MCP](https://github.com/microsoft/playwright-mcp) | Drive the browser interactively, inspect accessibility trees and capture screenshots. |
+| [Playwright screenshot comparisons](https://playwright.dev/docs/test-snapshots) and [Chromatic](https://www.chromatic.com/docs/visual-tests/) | Flag pixel changes between a new screenshot and an approved baseline image. |
+| [axe-core](https://github.com/dequelabs/axe-core) | Audit ARIA roles, form semantics and CSS-calculable accessibility rules. |
+| [renderlint](https://github.com/ngocanhnckh/renderlint) | Lint rendered layout and contrast on live pages, sweep viewport widths, and stress layouts with longer copy. |
+
+### Why not send screenshots to a vision model?
+
+Vision models are good at layout feel and weak at fine-grained pixel geometry. In [UI-Lens](https://openaccess.thecvf.com/content/CVPR2026/papers/Xiang_UI-Lens_Assessing_General_MLLMs_Potential_to_Automate_UI_Display_Quality_CVPR_2026_paper.pdf) (CVPR 2026), nine multimodal models evaluated on commercial app screens averaged 50.04% accuracy on text overflow (where a coin flip scores 50%) and 54.14% on container overlap. Screenshots also crop sideways overflow, downscale tall pages before vision tokenization, cannot tell whether a sticky bar covers a button mid-scroll, and vary across runs. ra measures layout boxes and painted pixels directly in Chromium, and saves screenshots for the design calls that need an eye.
 
 ### Does ra need baseline screenshots?
 
-`ra check` measures the current render and checks any assertions you wrote. It works on the first run. For a particular change, `ra snap` and `ra diff` compare local runs and report which elements moved, resized or changed. Journey screenshots show individual checkpoints for review.
+No. Visual regression tools (`toHaveScreenshot`, Percy, Chromatic) diff new pixels against an approved baseline: they break across macOS and Linux font rasterization and cannot tell whether a brand-new screen is broken on its first run. `ra check` lints the current render against layout and WCAG rules with zero baselines to store or approve. During a local CSS or design-token refactor, `ra snap` and `ra diff` report in words which elements moved, resized, appeared or vanished, and journey walks save checkpoint screenshots for review.
 
-### Other tools
+### How does ra fit with Playwright, axe-core and renderlint?
 
-These tools can run on the same project. Use Playwright to drive a new path, ra to give the agent repeatable states and measurable findings, and axe-core for broader automated accessibility coverage. For obscure layout bugs, [UI-Lens](https://openaccess.thecvf.com/content/CVPR2026/papers/Xiang_UI-Lens_Assessing_General_MLLMs_Potential_to_Automate_UI_Display_Quality_CVPR_2026_paper.pdf) benchmarks screenshot-based judgments of issues such as text overflow and overlap.
+Run them together where each is strongest. Use Playwright CLI or Playwright MCP to explore a new path interactively, `axe-core` for broad ARIA and semantic accessibility rules (where CSS contrast checks skip gradients and background photos that ra measures from painted pixels), and ra for deterministic visual linting, closed-world state fixtures and user journey replays. [renderlint](https://github.com/ngocanhnckh/renderlint) shares ra's rendered-DOM premise and adds width sweeps and copy-length stress passes; ra pairs rendered linting with per-state network and SSR upstream mocks, a fail-closed network sandbox (`outside`), structural `snap` and `diff`, and web or native `ra walk` replays.
 
 ## Replay web and native user journeys
 
@@ -145,7 +150,7 @@ Open the checkpoint images in order. `walk.json` records the steps and outcome, 
 
 ## When to use it
 
-Use ra when a change needs to be checked against what a user can see or do. Each browser look loads the real page and waits for it to settle.
+Use a visual linter when correctness depends on real browser rendering—font metrics, the CSS cascade, responsive reflow, stacking order and dark-mode contrast. Each browser look loads the real page and waits for it to settle.
 
 **Use ra when:**
 
@@ -175,7 +180,7 @@ Use ra when a change needs to be checked against what a user can see or do. Each
 
 ## For coding agents
 
-The bundled ra skill shows coding agents how to check the rendered UI, replay user journeys and verify a fix. Copy [`skills/ra/SKILL.md`](skills/ra/SKILL.md) and its directory to where your agent reads skills. For example, Claude Code reads project skills from `.claude/skills/`.
+The bundled ra skill teaches Claude Code, Cursor, Codex and other coding agents how to lint rendered web UI, inspect layout findings in compact text, and replay user journeys. Copy [`skills/ra/SKILL.md`](skills/ra/SKILL.md) and its directory to where your agent reads skills. For example, Claude Code reads project skills from `.claude/skills/`.
 
 ```sh
 mkdir -p .claude/skills
@@ -298,7 +303,7 @@ Node strips the types from `ra.config.ts`, so relative imports in it need their 
 
 ## In CI
 
-Use `ra check` in CI to catch current visual defects without maintaining baseline screenshots.
+Run `ra check` in GitHub Actions or any CI pipeline to lint rendered layout and contrast on every pull request without maintaining baseline screenshots.
 
 ```yaml
 - run: bun install --frozen-lockfile
@@ -486,9 +491,9 @@ To report a false alarm or a problem ra missed, [open an issue](https://github.c
 
 ## Documentation
 
-- [Recipes](docs/recipes.md): configure repeatable browser states, review product examples and replay native or browser journeys.
-- [Findings](docs/findings.md): how ra measures layout, contrast and interaction problems and how to accept a finding.
-- [The skill](skills/ra/SKILL.md): how a coding agent checks a rendered screen, reads findings and replays a user journey.
+- [Recipes](docs/recipes.md): configure repeatable browser states, mock SSR upstreams, verify product examples and replay native or browser journeys.
+- [Findings](docs/findings.md): how each visual lint rule measures layout, alignment, contrast and interaction problems, and how to accept a finding.
+- [The skill](skills/ra/SKILL.md): how a coding agent runs the visual linter on a rendered screen, reads findings and replays a user journey.
 - [From Direct to ra](docs/from-direct.md): ra replaces [Direct](https://github.com/hraness/direct), an earlier Hraness framework that also gave each state of an app its own URL in a fixture world. This page says what ra kept, what it dropped, and why.
 
 Everything here is also on [the website](https://hraness.github.io/ra/), with each page in Markdown and an [llms.txt](https://hraness.github.io/ra/llms.txt) for agents.

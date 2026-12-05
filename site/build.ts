@@ -32,6 +32,7 @@ const render = (markdown: string) => Bun.markdown.html(markdown, { headings: { i
 const pkg = JSON.parse(read("package.json")) as {
   version: string;
   homepage: string;
+  keywords: string[];
   engines: { node: string };
   repository: { url: string };
 };
@@ -510,11 +511,42 @@ function footer(root: string): string {
 const canonicalUrl = (path: string) => new URL(path.replace(/index\.html$/, ""), site).href;
 const docPath = (slug: string) => `docs/${slug ? `${slug}/` : ""}index.html`;
 
-function document(options: { path: string; title: string; description: string; root: string; body: string; docs: boolean; markdown?: string }): string {
+/** Question headings (`### …?`) and their prose answers, for Schema.org FAQPage structured data. */
+function faqEntries(html: string): { question: string; answer: string }[] {
+  const list = blocks(html);
+  const found: { question: string; answer: string }[] = [];
+  for (let i = 0; i < list.length; i++) {
+    const heading = /^<h3\b[^>]*>([\s\S]*?)<\/h3>$/.exec(list[i]!);
+    if (!heading) continue;
+    const question = plain(heading[1]!);
+    if (!question.endsWith("?")) continue;
+    const paragraphs: string[] = [];
+    while (list[i + 1]?.startsWith("<p>")) {
+      i++;
+      paragraphs.push(plain(list[i]!));
+    }
+    if (paragraphs.length > 0) found.push({ question, answer: paragraphs.join(" ") });
+  }
+  return found;
+}
+
+function document(options: {
+  path: string;
+  title: string;
+  description: string;
+  root: string;
+  body: string;
+  docs: boolean;
+  markdown?: string;
+  jsonLd?: Record<string, unknown>;
+}): string {
   const { root } = options;
   const indexing = options.path === "404.html"
     ? '<meta name="robots" content="noindex">'
     : `<link rel="canonical" href="${canonicalUrl(options.path)}">`;
+  const structured = options.jsonLd
+    ? `\n<script type="application/ld+json">${JSON.stringify(options.jsonLd).replace(/</g, "\\u003c")}</script>`
+    : "";
   return `<!doctype html>
 <html lang="en-GB">
 <head>
@@ -531,7 +563,7 @@ ${indexing}
 <meta property="og:image" content="${site}media/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
-<meta property="og:image:alt" content="A phone screenshot beside ra findings for a clipped label, a covered button and low contrast.">
+<meta property="og:image:alt" content="A phone screenshot beside ra visual linter findings for a clipped label, a covered button and low contrast.">
 ${options.path === "index.html" ? `<meta property="og:video" content="${site}media/preview.mp4">
 <meta property="og:video:secure_url" content="${site}media/preview.mp4">
 <meta property="og:video:type" content="video/mp4">
@@ -544,7 +576,7 @@ ${options.path === "index.html" ? `<meta property="og:video" content="${site}med
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f0f0f">
 <link rel="icon" href="${root}favicon.svg" type="image/svg+xml">
 <link rel="preload" href="${root}fonts/funnel-display/FunnelDisplay.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${root}style.css?v=${stamp}">${options.markdown ? `\n<link rel="alternate" type="text/markdown" href="${options.markdown}">` : ""}
+<link rel="stylesheet" href="${root}style.css?v=${stamp}">${options.markdown ? `\n<link rel="alternate" type="text/markdown" href="${options.markdown}">` : ""}${structured}
 <script src="${root}site.js?v=${stamp}" defer></script>
 </head>
 <body class="${options.docs ? "docs-site" : "home-site"}">
@@ -584,6 +616,25 @@ write(
     description: summary,
     root: "",
     docs: false,
+    markdown: "llms.txt",
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      name: "ra",
+      alternateName: "@hraness/ra",
+      applicationCategory: "DeveloperApplication",
+      applicationSubCategory: "Visual Linter",
+      operatingSystem: "macOS, Linux",
+      softwareVersion: pkg.version,
+      license: "https://opensource.org/licenses/MIT",
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      url: site,
+      codeRepository: github,
+      downloadUrl: `${github}/releases/download/${version}/hraness-ra-${pkg.version}.tgz`,
+      description: summary,
+      keywords: pkg.keywords.join(", "),
+    },
     body: `<main id="main" class="home">
 <div class="wrap">
 <section class="hero">
@@ -642,6 +693,40 @@ for (const [n, page] of pages.entries()) {
           .join("")}</ul></aside>`
       : "";
   const path = docPath(page.slug);
+  const faqs = faqEntries(page.body);
+  const graph: Record<string, unknown>[] = [
+    {
+      "@type": "TechArticle",
+      headline: page.searchTitle ?? page.title,
+      name: page.title,
+      description: page.description,
+      url: canonicalUrl(path),
+      isPartOf: { "@type": "WebSite", name: "ra", url: site },
+      about: { "@type": "SoftwareApplication", name: "ra", url: site },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "ra", item: site },
+        ...(page.slug
+          ? [
+              { "@type": "ListItem", position: 2, name: "Docs", item: `${site}docs/` },
+              { "@type": "ListItem", position: 3, name: page.title, item: canonicalUrl(path) },
+            ]
+          : [{ "@type": "ListItem", position: 2, name: page.title, item: canonicalUrl(path) }]),
+      ],
+    },
+  ];
+  if (faqs.length > 0) {
+    graph.push({
+      "@type": "FAQPage",
+      mainEntity: faqs.map(({ question, answer }) => ({
+        "@type": "Question",
+        name: question,
+        acceptedAnswer: { "@type": "Answer", text: answer },
+      })),
+    });
+  }
   write(
     path,
     document({
@@ -651,6 +736,7 @@ for (const [n, page] of pages.entries()) {
       root,
       docs: true,
       markdown,
+      jsonLd: { "@context": "https://schema.org", "@graph": graph },
       body: `<div class="docs">
 <nav class="side" aria-label="Docs">${sidebar(page, root)}</nav>
 <main id="main" class="doc">
@@ -683,13 +769,16 @@ write("sitemap.xml", [
   "</urlset>",
   "",
 ].join("\n"));
+write("robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${site}sitemap.xml\n`);
 
 const llms = [
   "# ra",
   "",
   `> ${summary}`,
   "",
-  `Use the [visual QA quickstart](${site}docs/start.md) for a first browser check or the [user journey guide](${site}docs/user-journeys.md) for a web or native replay. Each page below is Markdown. [llms-full.txt](${site}llms-full.txt) holds the full documentation.`,
+  `${tagline}. Run \`ra look\` or \`ra check\` to lint rendered layout, alignment, hit targets and painted WCAG contrast in headless Chromium with closed-world network mocks, \`ra snap\` and \`ra diff\` to inspect structural layout changes, and \`ra map\` / \`ra walk\` to replay web or native user journeys.`,
+  "",
+  `Use the [visual linter quickstart](${site}docs/start.md) for a first browser check or the [user journey guide](${site}docs/user-journeys.md) for a web or native replay. Each page below is Markdown. [llms-full.txt](${site}llms-full.txt) holds the full documentation.`,
   ...tree.flatMap((group) => [
     "",
     `## ${group.label}`,
